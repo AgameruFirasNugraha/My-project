@@ -14,12 +14,13 @@ public class enamy : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        target = GameObject.Find("Player").transform;
+        AcquireTarget();
     }
 
     // Update is called once per frame
     void Update()
     {
+        if (!target) { AcquireTarget(); }
         if (target)
         {
             Vector3 direction = (target.position - transform.position).normalized;
@@ -29,9 +30,22 @@ public class enamy : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (target)
+        if (target && rb)
         {
             rb.linearVelocity = new Vector2(moveDirection.x, moveDirection.y) * moveSpeed;
         }
+    }
+
+    private void AcquireTarget()
+    {
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null)
+        {
+            PlayerController pc = PlayerController.Instance != null
+                ? PlayerController.Instance
+                : FindAnyObjectByType<PlayerController>();
+            if (pc != null) { player = pc.gameObject; }
+        }
+        if (player != null) { target = player.transform; }
     }
 }
