@@ -21,6 +21,16 @@ public class PlayerController : MonoBehaviour
         stamina = GetComponent<Stamina>();
     }
 
+    public static PlayerController Instance { get; private set; }
+void OnEnable()  { UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded; }
+void OnDisable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded; }
+
+void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+{
+    cam = Camera.main;
+}
+
+
     void Update()
     {
         var kb = Keyboard.current;
@@ -43,6 +53,7 @@ public class PlayerController : MonoBehaviour
         {
             sprinting = wantsSprint;
         }
+        if (moveInput != Vector2.zero) Debug.Log($"Input: {moveInput}, vel: {rb.linearVelocity}");
     }
 
     void FixedUpdate()
