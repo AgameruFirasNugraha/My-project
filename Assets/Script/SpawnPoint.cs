@@ -8,28 +8,39 @@ public class SpawnPlayer : MonoBehaviour
 
     private IEnumerator Start()
     {
-        PlayerController player = GetOrCreatePlayer();
-        if (player == null) yield break;
+        yield return null; // tunggu duplikat dihapus
 
-        // Pindah sekali di awal
-        TeleportTo(player, transform.position);
+        GameObject root = GetOrCreatePlayerRoot();
+        if (root == null) yield break;
 
-        // Pindah lagi setelah satu step fisika, supaya tidak ditimpa
-        // script lain yang berjalan di Start/Awake pada frame yang sama
+        Vector2 target = transform.position;
+
+        TeleportTo(root, target);
+
         yield return new WaitForFixedUpdate();
-        TeleportTo(player, transform.position);
+        if (root == null) yield break;
+        TeleportTo(root, target);
 
-        Debug.Log($"[SpawnPlayer] Player dipindah ke {(Vector2)transform.position} " +
-                  $"(scene: {gameObject.scene.name})");
+        yield return null;
+        if (root == null) yield break;
+        TeleportTo(root, target);
+
+        Transform p = GetPlayerTransform(root);
+        Debug.Log($"[SpawnPlayer] selesai. target={target}, Player={(Vector2)p.position}");
+
+        float t = 0f;
+        while (t < 2f && root != null)
+        {
+            yield return new WaitForSeconds(0.25f);
+            t += 0.25f;
+            Debug.Log($"[SpawnPlayer] +{t:0.00}s Player={(Vector2)p.position}");
+        }
     }
 
-    private PlayerController GetOrCreatePlayer()
+    private GameObject GetOrCreatePlayerRoot()
     {
-        PlayerController player = PlayerController.Instance != null
-            ? PlayerController.Instance
-            : FindAnyObjectByType<PlayerController>();
-
-        if (player != null) return player;
+        if (PersistentPlayer.Instance != null)
+            return PersistentPlayer.Instance.gameObject;
 
         if (playerSystemPrefab == null)
         {
@@ -38,21 +49,33 @@ public class SpawnPlayer : MonoBehaviour
         }
 
         Instantiate(playerSystemPrefab);
-        return PlayerController.Instance != null
-            ? PlayerController.Instance
-            : FindAnyObjectByType<PlayerController>();
+        return PersistentPlayer.Instance != null ? PersistentPlayer.Instance.gameObject : null;
     }
 
-    private static void TeleportTo(PlayerController player, Vector2 target)
+    private static Transform GetPlayerTransform(GameObject root)
     {
-        if (player.TryGetComponent(out Rigidbody2D rb))
+        PlayerController pc = root.GetComponentInChildren<PlayerController>();
+        return pc != null ? pc.transform : root.transform;
+    }
+
+    private static void TeleportTo(GameObject root, Vector2 target)
+    {
+        Transform pivot = GetPlayerTransform(root);
+        Vector3 delta = new Vector3(target.x - pivot.position.x, target.y - pivot.position.y, 0f);
+
+        Rigidbody2D[] bodies = root.GetComponentsInChildren<Rigidbody2D>();
+        foreach (Rigidbody2D rb in bodies) rb.simulated = false;
+
+        root.transform.position += delta;
+        Physics2D.SyncTransforms();
+
+        foreach (Rigidbody2D rb in bodies)
         {
+            rb.position = rb.transform.position;
             rb.linearVelocity = Vector2.zero;
             rb.angularVelocity = 0f;
-            rb.position = target;
+            rb.simulated = true;
         }
-
-        player.transform.position = new Vector3(target.x, target.y, player.transform.position.z);
         Physics2D.SyncTransforms();
     }
 }
