@@ -1264,7 +1264,6 @@ GameObject:
   - component: {fileID: 8188639413100689919}
   - component: {fileID: 5403033668794134495}
   - component: {fileID: 2855027507051869097}
-  - component: {fileID: 3175292179399064017}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1580,19 +1579,6 @@ MonoBehaviour:
   body: {fileID: 3110376979008505305}
   bodyAnimator: {fileID: 7025995933806884607}
   feetAnimator: {fileID: 6363496423232232860}
---- !u!114 &3175292179399064017
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3508436971927216214}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e92f3af432651e84eaaaca93455381cd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HollowHill.HHPlayerHooks
-  interactRadius: 1.1
 --- !u!1 &3782987058494939789
 GameObject:
   m_ObjectHideFlags: 0
