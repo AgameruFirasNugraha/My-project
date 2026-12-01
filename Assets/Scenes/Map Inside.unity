@@ -716,6 +716,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1789103892}
   m_SourcePrefab: {fileID: 100100000, guid: 933ed982af588054b88ea4a5252eb470, type: 3}
+--- !u!1 &23743359 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1149970337273936641, guid: 933ed982af588054b88ea4a5252eb470, type: 3}
+  m_PrefabInstance: {fileID: 23743358}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &38718359
 GameObject:
   m_ObjectHideFlags: 0
@@ -28364,63 +28369,6 @@ MonoBehaviour:
       type: {class: 'Provider2DCache`1[[UnityEngine.Rendering.Universal.Light2DProvider, Unity.RenderPipelines.Universal.2D.Runtime]]', ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_Cache: []
---- !u!1001 &971114011
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 604136566933830927, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_Name
-      value: BloodImpact
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0.01627
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.14027
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.7071068
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: -90
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7660155107187668937, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 4d4768624a4b15244835b4f0de9dbafe, type: 3}
 --- !u!1 &977637202
 GameObject:
   m_ObjectHideFlags: 0
@@ -59767,7 +59715,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9ede0a553ddd42d4ebc8691c1abc2e18, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpawnPoint
-  playerSystemPrefab: {fileID: 0}
+  playerSystemPrefab: {fileID: 23743359}
 --- !u!1001 &1736033712
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -93693,7 +93641,6 @@ SceneRoots:
   - {fileID: 519420032}
   - {fileID: 619394802}
   - {fileID: 2066794514}
-  - {fileID: 971114011}
   - {fileID: 2014391964}
   - {fileID: 397425502}
   - {fileID: 944418850}

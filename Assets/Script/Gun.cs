@@ -1,3 +1,4 @@
+
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -51,7 +52,10 @@ public class Gun : MonoBehaviour
 
         roundsInMag = magazineSize;
 
-        if (muzzleFlash != null) { muzzleFlash.SetActive(false); }
+        if (muzzleFlash != null)
+        {
+            muzzleFlash.SetActive(false);
+        }
 
         if (tracer != null)
         {
@@ -59,28 +63,53 @@ public class Gun : MonoBehaviour
             tracer.enabled = false;
         }
 
-        if (inventory != null) { inventory.Changed += UpdateUI; }
+        if (inventory != null)
+        {
+            inventory.Changed += UpdateUI;
+        }
 
         UpdateUI();
     }
 
     void OnDestroy()
     {
-        if (inventory != null) { inventory.Changed -= UpdateUI; }
+        if (inventory != null)
+        {
+            inventory.Changed -= UpdateUI;
+        }
     }
 
     void Update()
     {
-        if (reloading) { return; }
-        if (inventory != null && inventory.IsOpen) { return; }
-        if (NoteReaderUI.IsOpen) { return; }
+        // Disable all weapon controls during cutscenes and locked sections.
+        if (GameState.InputLocked)
+        {
+            return;
+        }
 
-        if (Mouse.current.leftButton.wasPressedThisFrame)
+        if (reloading)
+        {
+            return;
+        }
+
+        if (inventory != null && inventory.IsOpen)
+        {
+            return;
+        }
+
+        if (NoteReaderUI.IsOpen)
+        {
+            return;
+        }
+
+        if (Mouse.current != null &&
+            Mouse.current.leftButton.wasPressedThisFrame)
         {
             TryShoot();
         }
 
-        if (Keyboard.current.rKey.wasPressedThisFrame)
+        if (Keyboard.current != null &&
+            Keyboard.current.rKey.wasPressedThisFrame)
         {
             StartReload();
         }
@@ -88,7 +117,15 @@ public class Gun : MonoBehaviour
 
     void TryShoot()
     {
-        if (Time.time < nextFireTime) { return; }
+        if (GameState.InputLocked)
+        {
+            return;
+        }
+
+        if (Time.time < nextFireTime)
+        {
+            return;
+        }
 
         if (roundsInMag <= 0)
         {
@@ -102,22 +139,46 @@ public class Gun : MonoBehaviour
 
     void Shoot()
     {
+        if (GameState.InputLocked)
+        {
+            return;
+        }
+
+        if (muzzle == null)
+        {
+            Debug.LogWarning("Gun muzzle is not assigned.", this);
+            return;
+        }
+
         roundsInMag--;
         nextFireTime = Time.time + fireDelay;
 
-        if (bodyAnimator != null) { bodyAnimator.SetTrigger("Shoot"); }
+        if (bodyAnimator != null)
+        {
+            bodyAnimator.SetTrigger("Shoot");
+        }
+
         PlayShot();
 
-        Vector2 direction = Quaternion.Euler(0f, 0f, Random.Range(-spread, spread)) * muzzle.right;
-        Vector2 endPoint = (Vector2)muzzle.position + direction * range;
+        Vector2 direction =
+            Quaternion.Euler(
+                0f,
+                0f,
+                Random.Range(-spread, spread)
+            ) * muzzle.right;
 
-        RaycastHit2D hit = Physics2D.Raycast(muzzle.position, direction, range);
+        Vector2 endPoint =
+            (Vector2)muzzle.position + direction * range;
+
+        RaycastHit2D hit =
+            Physics2D.Raycast(muzzle.position, direction, range);
 
         if (hit.collider != null)
         {
             endPoint = hit.point;
 
-            EnemyHealth enemy = hit.collider.GetComponentInParent<EnemyHealth>();
+            EnemyHealth enemy =
+                hit.collider.GetComponentInParent<EnemyHealth>();
 
             if (enemy != null)
             {
@@ -132,21 +193,31 @@ public class Gun : MonoBehaviour
 
         StartCoroutine(ShowEffects());
         StartCoroutine(FireTracer(muzzle.position, endPoint));
+
         UpdateUI();
     }
 
     IEnumerator ShowEffects()
     {
-        if (muzzleFlash != null) { muzzleFlash.SetActive(true); }
+        if (muzzleFlash != null)
+        {
+            muzzleFlash.SetActive(true);
+        }
 
         yield return new WaitForSeconds(effectTime);
 
-        if (muzzleFlash != null) { muzzleFlash.SetActive(false); }
+        if (muzzleFlash != null)
+        {
+            muzzleFlash.SetActive(false);
+        }
     }
 
     IEnumerator FireTracer(Vector2 start, Vector2 end)
     {
-        if (tracer == null) { yield break; }
+        if (tracer == null)
+        {
+            yield break;
+        }
 
         float distance = Vector2.Distance(start, end);
         Vector2 direction = (end - start).normalized;
@@ -163,6 +234,7 @@ public class Gun : MonoBehaviour
             tracer.SetPosition(1, start + direction * frontPoint);
 
             head += tracerSpeed * Time.deltaTime;
+
             yield return null;
         }
 
@@ -171,9 +243,18 @@ public class Gun : MonoBehaviour
 
     void StartReload()
     {
-        if (reloading || roundsInMag >= magazineSize) { return; }
+        if (GameState.InputLocked)
+        {
+            return;
+        }
 
-        if (inventory == null || !inventory.HasBetterMagazine(roundsInMag))
+        if (reloading || roundsInMag >= magazineSize)
+        {
+            return;
+        }
+
+        if (inventory == null ||
+            !inventory.HasBetterMagazine(roundsInMag))
         {
             Debug.Log("No spare magazines");
             return;
@@ -196,34 +277,59 @@ public class Gun : MonoBehaviour
 
         yield return new WaitForSeconds(reloadTime);
 
+        // Prevent a magazine swap if input became locked during reload.
+        if (GameState.InputLocked)
+        {
+            reloading = false;
+            UpdateUI();
+            yield break;
+        }
+
         int newRounds;
 
-        if (inventory.SwapMagazine(roundsInMag, out newRounds))
+        if (inventory != null &&
+            inventory.SwapMagazine(roundsInMag, out newRounds))
         {
             roundsInMag = newRounds;
         }
 
         reloading = false;
+
         UpdateUI();
     }
 
     IEnumerator PlayReloadSounds()
     {
-        if (audioSource == null || reloadSounds.Length == 0) { yield break; }
+        if (audioSource == null ||
+            reloadSounds == null ||
+            reloadSounds.Length == 0)
+        {
+            yield break;
+        }
 
         audioSource.pitch = 1f;
+
         float gap = reloadTime / reloadSounds.Length;
 
         for (int i = 0; i < reloadSounds.Length; i++)
         {
+            if (GameState.InputLocked)
+            {
+                yield break;
+            }
+
             Play(reloadSounds[i]);
+
             yield return new WaitForSeconds(gap);
         }
     }
 
     void UpdateUI()
     {
-        if (ammoText == null) { return; }
+        if (ammoText == null)
+        {
+            return;
+        }
 
         if (reloading)
         {
@@ -231,25 +337,35 @@ public class Gun : MonoBehaviour
         }
         else
         {
-            int spare = inventory != null ? inventory.MagazineCount() : 0;
+            int spare =
+                inventory != null ? inventory.MagazineCount() : 0;
+
             ammoText.text = roundsInMag + " / " + spare;
         }
     }
 
     void PlayShot()
     {
-        if (audioSource == null) { return; }
+        if (audioSource == null)
+        {
+            return;
+        }
 
         audioSource.pitch = Random.Range(0.95f, 1.05f);
 
-        if (shotSounds.Length > 0)
+        if (shotSounds != null && shotSounds.Length > 0)
         {
-            audioSource.PlayOneShot(shotSounds[Random.Range(0, shotSounds.Length)]);
+            audioSource.PlayOneShot(
+                shotSounds[Random.Range(0, shotSounds.Length)]
+            );
         }
 
-        if (tailSounds.Length > 0)
+        if (tailSounds != null && tailSounds.Length > 0)
         {
-            audioSource.PlayOneShot(tailSounds[Random.Range(0, tailSounds.Length)], 0.7f);
+            audioSource.PlayOneShot(
+                tailSounds[Random.Range(0, tailSounds.Length)],
+                0.7f
+            );
         }
     }
 

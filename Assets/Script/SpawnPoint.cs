@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.Cinemachine;
 using UnityEngine;
 
 public class SpawnPlayer : MonoBehaviour
@@ -6,35 +7,46 @@ public class SpawnPlayer : MonoBehaviour
     [Header("Opsional: isi kalau mau bisa Play langsung dari scene ini")]
     [SerializeField] private GameObject playerSystemPrefab;
 
+    private void Awake()
+    {
+        // pindahkan pemain sebelum frame pertama digambar
+        if (PersistentPlayer.Instance != null)
+        {
+            GameState.InputLocked = true;
+            TeleportTo(PersistentPlayer.Instance.gameObject, transform.position);
+        }
+    }
+
     private IEnumerator Start()
     {
+        GameState.InputLocked = true;
+
         yield return null; // tunggu duplikat dihapus
 
         GameObject root = GetOrCreatePlayerRoot();
-        if (root == null) yield break;
+        if (root == null) { GameState.InputLocked = false; yield break; }
 
         Vector2 target = transform.position;
 
         TeleportTo(root, target);
 
         yield return new WaitForFixedUpdate();
-        if (root == null) yield break;
+        if (root == null) { GameState.InputLocked = false; yield break; }
         TeleportTo(root, target);
 
         yield return null;
-        if (root == null) yield break;
+        if (root == null) { GameState.InputLocked = false; yield break; }
+        TeleportTo(root, target);
+
+        // tahan sebentar, lalu snap terakhir sebelum pemain boleh bergerak
+        yield return new WaitForSeconds(0.3f);
+        if (root == null) { GameState.InputLocked = false; yield break; }
         TeleportTo(root, target);
 
         Transform p = GetPlayerTransform(root);
         Debug.Log($"[SpawnPlayer] selesai. target={target}, Player={(Vector2)p.position}");
 
-        float t = 0f;
-        while (t < 2f && root != null)
-        {
-            yield return new WaitForSeconds(0.25f);
-            t += 0.25f;
-            Debug.Log($"[SpawnPlayer] +{t:0.00}s Player={(Vector2)p.position}");
-        }
+        GameState.InputLocked = false;
     }
 
     private GameObject GetOrCreatePlayerRoot()
@@ -77,5 +89,16 @@ public class SpawnPlayer : MonoBehaviour
             rb.simulated = true;
         }
         Physics2D.SyncTransforms();
+
+        // kamera langsung loncat ke posisi baru, tidak meluncur dari posisi lama
+        if (delta.sqrMagnitude > 0.0001f)
+        {
+            CinemachineCamera cam = root.GetComponentInChildren<CinemachineCamera>();
+            if (cam != null)
+            {
+                cam.OnTargetObjectWarped(cam.Follow, delta);
+                cam.PreviousStateIsValid = false;
+            }
+        }
     }
 }

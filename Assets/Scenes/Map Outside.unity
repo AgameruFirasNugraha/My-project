@@ -811,6 +811,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSpawnOnLoad
   spawnObjectName: SpawnPlayer
   fallbackPosition: {x: 0, y: 0, z: 0}
+--- !u!1 &96789540 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1149970337273936641, guid: 933ed982af588054b88ea4a5252eb470, type: 3}
+  m_PrefabInstance: {fileID: 96789535}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &113731233
 GameObject:
   m_ObjectHideFlags: 0
@@ -5258,6 +5263,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: enemy2 Variant
       objectReference: {fileID: 0}
+    - target: {fileID: 3701457820795115715, guid: c7516fcbd93439641a6ab43ba7f492d5, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7347613939074221268, guid: c7516fcbd93439641a6ab43ba7f492d5, type: 3}
       propertyPath: m_SortingLayer
       value: 4
@@ -6206,7 +6215,7 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!1 &682144431
+--- !u!1 &694754820
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -6214,34 +6223,35 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 682144433}
-  - component: {fileID: 682144432}
+  - component: {fileID: 694754822}
+  - component: {fileID: 694754821}
   m_Layer: 0
-  m_Name: PlayerSpawner
+  m_Name: SpawnPlayer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &682144432
+--- !u!114 &694754821
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 682144431}
+  m_GameObject: {fileID: 694754820}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 53898cde0c2069c439c7ba0c440c98bd, type: 3}
+  m_Script: {fileID: 11500000, guid: 9ede0a553ddd42d4ebc8691c1abc2e18, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerSpawner
---- !u!4 &682144433
+  m_EditorClassIdentifier: Assembly-CSharp::SpawnPoint
+  playerSystemPrefab: {fileID: 96789540}
+--- !u!4 &694754822
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 682144431}
+  m_GameObject: {fileID: 694754820}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -7732,7 +7742,6 @@ GameObject:
   - component: {fileID: 876476016}
   - component: {fileID: 876476015}
   - component: {fileID: 876476014}
-  - component: {fileID: 876476013}
   m_Layer: 0
   m_Name: BatteryPickup (3)
   m_TagString: Untagged
@@ -7755,19 +7764,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 866619628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 20}
---- !u!114 &876476013
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 876476011}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a6b1d52a8674ce34cba2616f783a6cab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  batteryAmount: 25
 --- !u!114 &876476014
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9900,7 +9896,6 @@ GameObject:
   - component: {fileID: 1003079658}
   - component: {fileID: 1003079657}
   - component: {fileID: 1003079656}
-  - component: {fileID: 1003079655}
   m_Layer: 0
   m_Name: BatteryPickup (4)
   m_TagString: Untagged
@@ -9923,19 +9918,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 866619628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1003079655
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1003079653}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a6b1d52a8674ce34cba2616f783a6cab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  batteryAmount: 25
 --- !u!114 &1003079656
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10863,7 +10845,6 @@ GameObject:
   - component: {fileID: 1016905704}
   - component: {fileID: 1016905703}
   - component: {fileID: 1016905702}
-  - component: {fileID: 1016905701}
   m_Layer: 0
   m_Name: BatteryPickup (1)
   m_TagString: Untagged
@@ -10886,19 +10867,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 866619628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1016905701
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1016905699}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a6b1d52a8674ce34cba2616f783a6cab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  batteryAmount: 25
 --- !u!114 &1016905702
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16177,7 +16145,6 @@ GameObject:
   - component: {fileID: 1335463121}
   - component: {fileID: 1335463120}
   - component: {fileID: 1335463119}
-  - component: {fileID: 1335463118}
   m_Layer: 0
   m_Name: BatteryPickup (2)
   m_TagString: Untagged
@@ -16200,19 +16167,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 866619628}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1335463118
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1335463116}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a6b1d52a8674ce34cba2616f783a6cab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  batteryAmount: 25
 --- !u!114 &1335463119
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16954,7 +16908,6 @@ GameObject:
   - component: {fileID: 1338132744}
   - component: {fileID: 1338132743}
   - component: {fileID: 1338132742}
-  - component: {fileID: 1338132741}
   m_Layer: 0
   m_Name: BatteryPickup
   m_TagString: Untagged
@@ -16962,19 +16915,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1338132741
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1338132740}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a6b1d52a8674ce34cba2616f783a6cab, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  batteryAmount: 25
 --- !u!114 &1338132742
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -43864,8 +43804,8 @@ SceneRoots:
   - {fileID: 1792547554}
   - {fileID: 1098291674}
   - {fileID: 347960311}
-  - {fileID: 682144433}
   - {fileID: 1458560706}
   - {fileID: 1345627838}
   - {fileID: 548251701}
   - {fileID: 96789535}
+  - {fileID: 694754822}
