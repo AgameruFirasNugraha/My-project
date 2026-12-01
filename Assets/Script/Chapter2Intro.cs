@@ -25,27 +25,25 @@ public class Chapter2Intro : MonoBehaviour
     private bool skipped;
     private bool loading;
 
-    void Awake()
+    private void Awake()
     {
-        // Lock player controls immediately.
         GameState.InputLocked = true;
     }
 
     private IEnumerator Start()
     {
+        GameState.InputLocked = true;
+
         if (overlay == null || introText == null)
         {
             Debug.LogError(
-                "Chapter2Intro: Assign the Overlay and Intro Text in the Inspector.",
+                "Chapter2Intro: Assign Overlay and Intro Text in the Inspector.",
                 this
             );
 
             GameState.InputLocked = false;
             yield break;
         }
-
-        // Prepare the intro screen.
-        GameState.InputLocked = true;
 
         overlay.alpha = 1f;
         overlay.interactable = true;
@@ -57,25 +55,25 @@ public class Chapter2Intro : MonoBehaviour
             skipButton.onClick.AddListener(Skip);
         }
 
-        // CHAPTER TITLE
+        // Chapter title
         introText.text = "CHAPTER 2\nTHE WARDS";
 
         yield return Wait(chapterTitleDuration);
 
-        if (skipped) yield break;
+        if (skipped)
+            yield break;
 
-        // PLAYER DIALOGUE
+        // Player dialogue
         introText.text =
             "Okay… okay. Breathe.\n" +
             "Just the ground floor. Check the rooms. Find the key. " +
             "Then I can get upstairs.\n" +
             "One room at a time.";
 
-        // RADIO VOICE
+        // Radio voice
         if (radioAudio != null && radioAudio.clip != null)
         {
             radioAudio.Play();
-
             yield return Wait(radioAudio.clip.length);
         }
         else
@@ -83,9 +81,10 @@ public class Chapter2Intro : MonoBehaviour
             yield return Wait(fallbackDialogueDuration);
         }
 
-        if (skipped) yield break;
+        if (skipped)
+            yield break;
 
-        // OBJECTIVE SCREEN
+        // Objective
         introText.text =
             "OBJECTIVE\n" +
             "Search the ground-floor rooms.\n" +
@@ -94,25 +93,25 @@ public class Chapter2Intro : MonoBehaviour
 
         yield return Wait(objectiveDuration);
 
-        if (skipped) yield break;
+        if (skipped)
+            yield break;
 
-        // FINISH INTRO
         Finish();
     }
 
-    void Update()
+    private void Update()
     {
-        if (loading) return;
+        if (loading || Keyboard.current == null)
+            return;
 
-        if (Keyboard.current != null &&
-            (Keyboard.current.escapeKey.wasPressedThisFrame ||
-             Keyboard.current.spaceKey.wasPressedThisFrame))
+        if (Keyboard.current.escapeKey.wasPressedThisFrame ||
+            Keyboard.current.spaceKey.wasPressedThisFrame)
         {
             Skip();
         }
     }
 
-    IEnumerator Wait(float seconds)
+    private IEnumerator Wait(float seconds)
     {
         while (seconds > 0f && !skipped)
         {
@@ -123,48 +122,53 @@ public class Chapter2Intro : MonoBehaviour
 
     public void Skip()
     {
-        if (loading || skipped) return;
+        if (loading || skipped)
+            return;
 
         skipped = true;
 
         if (radioAudio != null)
-        {
             radioAudio.Stop();
-        }
 
         Finish();
     }
 
-    void Finish()
+    private void Finish()
     {
-        if (loading) return;
+        if (loading)
+            return;
 
         loading = true;
 
-        // Stop intro audio.
         if (radioAudio != null)
-        {
             radioAudio.Stop();
+
+        // Keep controls locked.
+        // Map Inside's SpawnPlayer will unlock them after spawning.
+        GameState.InputLocked = true;
+
+        if (!Application.CanStreamedLevelBeLoaded(nextSceneName))
+        {
+            Debug.LogError(
+                "Chapter2Intro: Scene '" + nextSceneName +
+                "' is not in Build Profiles or the name is incorrect.",
+                this
+            );
+
+            loading = false;
+            GameState.InputLocked = false;
+            return;
         }
 
-        // Restore player controls.
-        GameState.InputLocked = false;
-
-        // Load the gameplay scene.
         SceneManager.LoadScene(nextSceneName);
     }
 
-    void OnDestroy()
+    private void OnDestroy()
     {
         if (skipButton != null)
-        {
             skipButton.onClick.RemoveListener(Skip);
-        }
 
-        // Safety unlock if the intro object is destroyed unexpectedly.
         if (!loading)
-        {
             GameState.InputLocked = false;
-        }
     }
 }

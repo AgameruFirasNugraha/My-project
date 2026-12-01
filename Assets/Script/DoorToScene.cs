@@ -1,3 +1,4 @@
+
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,9 +7,12 @@ using UnityEngine.UI;
 
 public class DoorToScene : MonoBehaviour
 {
-    [SerializeField] private string sceneName = "Map Inside";
+    [Header("Scene Settings")]
+    [SerializeField] private string sceneName = "Chapter2Intro";
     [SerializeField] private bool locked = true;
     [SerializeField] private string lockedMessage = "The door is locked.";
+
+    [Header("Fade Settings")]
     [SerializeField] private CanvasGroup fadeGroup;
     [SerializeField] private float fadeDuration = 0.8f;
 
@@ -18,13 +22,18 @@ public class DoorToScene : MonoBehaviour
     public void Unlock()
     {
         locked = false;
-        if (playerInside) ShowPrompt();
+
+        if (playerInside)
+            ShowPrompt();
     }
 
     private void Update()
     {
-        if (!playerInside || transitioning) return;
-        if (Keyboard.current == null) return;
+        if (!playerInside || transitioning)
+            return;
+
+        if (Keyboard.current == null)
+            return;
 
         if (Keyboard.current.eKey.wasPressedThisFrame)
         {
@@ -32,53 +41,64 @@ public class DoorToScene : MonoBehaviour
             {
                 if (HudMessage.Instance != null)
                     HudMessage.Instance.ShowMessage(lockedMessage);
+
+                return;
             }
-            else
-            {
-                StartCoroutine(FadeAndLoadScene());
-            }
+
+            StartCoroutine(FadeAndLoadScene());
         }
     }
 
-    // Bikin overlay hitam otomatis kalau fadeGroup belum di-assign
     private CanvasGroup CreateFallbackFade()
     {
-        var go = new GameObject("AutoFadeCanvas");
-        var canvas = go.AddComponent<Canvas>();
+        GameObject canvasObject = new GameObject("AutoFadeCanvas");
+
+        Canvas canvas = canvasObject.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 9999;
 
-        var cg = go.AddComponent<CanvasGroup>();
-        cg.alpha = 0f;
+        canvasObject.AddComponent<CanvasScaler>();
+        canvasObject.AddComponent<GraphicRaycaster>();
 
-        var imgObj = new GameObject("Black");
-        imgObj.transform.SetParent(go.transform, false);
-        var img = imgObj.AddComponent<Image>();
-        img.color = Color.black;
-        var rt = img.rectTransform;
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        CanvasGroup group = canvasObject.AddComponent<CanvasGroup>();
+        group.alpha = 0f;
 
-        return cg;
+        GameObject imageObject = new GameObject("Black");
+        imageObject.transform.SetParent(canvasObject.transform, false);
+
+        Image image = imageObject.AddComponent<Image>();
+        image.color = Color.black;
+
+        RectTransform rect = image.rectTransform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        return group;
     }
 
     private IEnumerator FadeAndLoadScene()
     {
+        if (transitioning)
+            yield break;
+
         transitioning = true;
 
+        // Lock the player before beginning the transition.
+        GameState.InputLocked = true;
+
         if (fadeGroup == null)
-        {
-            Debug.LogWarning("Fade Group belum di-assign, pakai fade otomatis.", this);
             fadeGroup = CreateFallbackFade();
-        }
 
         fadeGroup.blocksRaycasts = true;
+        fadeGroup.interactable = true;
 
         if (HudMessage.Instance != null)
             HudMessage.Instance.HidePrompt(this);
 
         float elapsed = 0f;
+
         while (elapsed < fadeDuration)
         {
             elapsed += Time.unscaledDeltaTime;
@@ -88,9 +108,16 @@ public class DoorToScene : MonoBehaviour
 
         if (!Application.CanStreamedLevelBeLoaded(sceneName))
         {
-            Debug.LogError($"Scene '{sceneName}' nggak ada di Build Profiles / nama salah.", this);
+            Debug.LogError(
+                "DoorToScene: Scene '" + sceneName +
+                "' is not in Build Profiles or the name is incorrect.",
+                this
+            );
+
             fadeGroup.alpha = 0f;
             fadeGroup.blocksRaycasts = false;
+
+            GameState.InputLocked = false;
             transitioning = false;
             yield break;
         }
@@ -106,15 +133,20 @@ public class DoorToScene : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (other.GetComponentInParent<PlayerHealth>() == null) return;
+        if (other.GetComponentInParent<PlayerHealth>() == null)
+            return;
+
         playerInside = true;
         ShowPrompt();
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        if (other.GetComponentInParent<PlayerHealth>() == null) return;
+        if (other.GetComponentInParent<PlayerHealth>() == null)
+            return;
+
         playerInside = false;
+
         if (HudMessage.Instance != null)
             HudMessage.Instance.HidePrompt(this);
     }

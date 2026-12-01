@@ -1,13 +1,21 @@
+
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class PersistentPlayer : MonoBehaviour
 {
-    public static PersistentPlayer Instance;
+    public static PersistentPlayer Instance { get; private set; }
 
-    [SerializeField] private string[] resetOnScenes = { "MainMenu", "Chapter1" };
+    [SerializeField]
+    private string[] resetOnScenes = { "MainMenu", "Chapter1" };
 
-    void Awake()
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        Instance = null;
+    }
+
+    private void Awake()
     {
         if (Instance != null && Instance != this)
         {
@@ -16,17 +24,13 @@ public class PersistentPlayer : MonoBehaviour
         }
 
         Instance = this;
+
         DontDestroyOnLoad(gameObject);
+
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    void OnDestroy()
-    {
-        if (Instance == this) { Instance = null; }
-        SceneManager.sceneLoaded -= OnSceneLoaded;
-    }
-
-    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         foreach (string sceneName in resetOnScenes)
         {
@@ -40,10 +44,20 @@ public class PersistentPlayer : MonoBehaviour
 
     public static void Discard()
     {
-        if (Instance != null)
-        {
-            Destroy(Instance.gameObject);
+        if (Instance == null)
+            return;
+
+        PersistentPlayer oldPlayer = Instance;
+        Instance = null;
+
+        Destroy(oldPlayer.gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+
+        if (Instance == this)
             Instance = null;
-        }
     }
 }
