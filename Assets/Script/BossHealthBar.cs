@@ -1,59 +1,66 @@
+
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// Health bar boss: fade-in saat Show(), bar turun halus,
-/// plus "trail" (bar merah di belakang yang menyusul pelan).
-/// Pasang di panel UI yang punya CanvasGroup.
-/// </summary>
 [RequireComponent(typeof(CanvasGroup))]
 public class BossHealthBar : MonoBehaviour
 {
-    [Header("Referensi UI (Image Type = Filled, Horizontal)")]
-    [SerializeField] Image fill;
-    [SerializeField] Image trail;            // opsional, taruh DI BELAKANG fill
+    [Header("UI References")]
+    [SerializeField] private Image fill;
+    [SerializeField] private Image trail;
 
-    [Header("Animasi")]
-    [SerializeField] float fillSpeed = 3f;   // 1 = turun penuh dalam 1 detik
-    [SerializeField] float trailDelay = 0.4f;
-    [SerializeField] float trailSpeed = 0.6f;
-    [SerializeField] float fadeSpeed = 4f;
+    [Header("Animation")]
+    [SerializeField] private float fillSpeed = 3f;
+    [SerializeField] private float trailDelay = 0.4f;
+    [SerializeField] private float trailSpeed = 0.6f;
+    [SerializeField] private float fadeSpeed = 4f;
 
-    CanvasGroup group;
-    [Header("Boss")]
-    [SerializeField] EnemyHealth boss;
-    float target = 1f;
-    float trailTimer;
-    bool visible;
+    private CanvasGroup group;
 
-    void Awake()
+    private EnemyHealth boss;
+
+    private float target = 1f;
+    private float trailTimer;
+
+    private bool visible;
+
+    private void Awake()
     {
         group = GetComponent<CanvasGroup>();
+
         group.alpha = 0f;
         group.interactable = false;
         group.blocksRaycasts = false;
+
+        visible = false;
     }
 
-    void Start()
-    {
-        if (boss != null) Show(boss);
-    }
-
-    void OnDestroy()
+    private void OnDestroy()
     {
         Unsubscribe();
     }
 
-    public void Show(EnemyHealth b)
+    public void Show(EnemyHealth newBoss)
     {
+        if (newBoss == null)
+            return;
+
         Unsubscribe();
-        boss = b;
+
+        boss = newBoss;
+
         boss.OnHealthChanged += OnChanged;
         boss.onDeath.AddListener(Hide);
 
-        target = boss.Max > 0f ? boss.Current / boss.Max : 0f;
-        fill.fillAmount = target;
-        if (trail) trail.fillAmount = target;
+        target = boss.Max > 0f
+            ? boss.Current / boss.Max
+            : 0f;
+
+        if (fill != null)
+            fill.fillAmount = target;
+
+        if (trail != null)
+            trail.fillAmount = target;
 
         visible = true;
     }
@@ -63,34 +70,56 @@ public class BossHealthBar : MonoBehaviour
         visible = false;
     }
 
-    void Unsubscribe()
+    private void Unsubscribe()
     {
-        if (boss == null) return;
+        if (boss == null)
+            return;
+
         boss.OnHealthChanged -= OnChanged;
         boss.onDeath.RemoveListener(Hide);
+
         boss = null;
     }
 
-    void OnChanged(float current, float max)
+    private void OnChanged(float current, float max)
     {
         target = max > 0f ? current / max : 0f;
+
         trailTimer = trailDelay;
 
-        // kena heal: trail langsung ikut naik
-        if (trail && trail.fillAmount < target) trail.fillAmount = target;
+        if (trail != null && trail.fillAmount < target)
+            trail.fillAmount = target;
     }
 
-    void Update()
+    private void Update()
     {
-        group.alpha = Mathf.MoveTowards(group.alpha, visible ? 1f : 0f, fadeSpeed * Time.deltaTime);
+        group.alpha = Mathf.MoveTowards(
+            group.alpha,
+            visible ? 1f : 0f,
+            fadeSpeed * Time.deltaTime
+        );
 
-        fill.fillAmount = Mathf.MoveTowards(fill.fillAmount, target, fillSpeed * Time.deltaTime);
+        if (fill != null)
+        {
+            fill.fillAmount = Mathf.MoveTowards(
+                fill.fillAmount,
+                target,
+                fillSpeed * Time.deltaTime
+            );
+        }
 
-        if (trail)
+        if (trail != null)
         {
             trailTimer -= Time.deltaTime;
+
             if (trailTimer <= 0f)
-                trail.fillAmount = Mathf.MoveTowards(trail.fillAmount, target, trailSpeed * Time.deltaTime);
+            {
+                trail.fillAmount = Mathf.MoveTowards(
+                    trail.fillAmount,
+                    target,
+                    trailSpeed * Time.deltaTime
+                );
+            }
         }
     }
 }

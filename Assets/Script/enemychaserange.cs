@@ -1,9 +1,14 @@
-    using System.Collections.Generic;
+
+using System.Collections.Generic;
 using UnityEngine;
 
+[RequireComponent(typeof(Rigidbody2D))]
 public class EnemyChase : MonoBehaviour
 {
+    [Header("Player")]
     public Transform player;
+
+    [Header("Detection")]
     public float detectionRange = 5f;
     public float loseRange = 8f;
     public float moveSpeed = 2f;
@@ -12,89 +17,201 @@ public class EnemyChase : MonoBehaviour
 
     [Header("Attack")]
     public float damage = 10f;
-    public float attackRange = 1.1f;      // harus >= stopDistance
+    public float attackRange = 1.1f;
     public float attackCooldown = 1f;
-    public string damageMethod = "TakeDamage"; // nama method di script health player
-    public string attackTrigger = "attack";    // trigger Animator (opsional)
+    public string damageMethod = "TakeDamage";
+    public string attackTrigger = "attack";
 
     [Header("Anti-Abuse")]
     public float maxPathLength = 15f;
     public float giveUpTime = 1f;
-    public float reaggroCooldown = 1.5f;  // jeda sebelum bisa ngejar lagi setelah menyerah
+    public float reaggroCooldown = 1.5f;
+
+    [Header("Sound Effects")]
+    [SerializeField] private AudioSource sfxSource;
+    [SerializeField] private AudioClip detectionSFX;
+    [SerializeField] private AudioClip attackSFX;
+    [Range(0f, 1f)]
+    [SerializeField] private float sfxVolume = 1f;
+
+    private bool playerVisibleLastFrame;
 
     [Header("Pathfinding")]
-    public LayerMask obstacleMask;        // layer dinding + props SAJA (bukan layer enemy/player)
+    public LayerMask obstacleMask;
     public float nodeSize = 0.4f;
     public float agentRadius = 0.25f;
     public float repathInterval = 0.2f;
     public int maxNodes = 4000;
 
-    [Header("Rotasi")]
+    [Header("Stuck Recovery")]
+    public float stuckRepathTime = 0.45f;
+    public float minimumMovement = 0.015f;
+
+    [Header("Rotation")]
     public float angleOffset = 0f;
     public float rotateSpeed = 360f;
 
-    Animator anim;
-    Vector2 startPos;
-    bool chasing, returning;
-    List<Vector2> path = new List<Vector2>();
-    float repathTimer, noPathTimer, attackTimer, reaggroTimer;
-    Dictionary<Vector2Int, bool> walkCache = new Dictionary<Vector2Int, bool>();
+    private Rigidbody2D rb;
+    private Animator anim;
 
-    ContactFilter2D filter;
-    readonly Collider2D[] overlapBuf = new Collider2D[16];
-    readonly RaycastHit2D[] castBuf = new RaycastHit2D[16];
+    private Vector2 startPos;
 
-    class Node { public Vector2Int cell; public float g, f; public Node parent; }
+    private bool chasing;
+    private bool returning;
 
-    static readonly Vector2Int[] dirs = {
-        new Vector2Int(1,0), new Vector2Int(-1,0), new Vector2Int(0,1), new Vector2Int(0,-1),
-        new Vector2Int(1,1), new Vector2Int(1,-1), new Vector2Int(-1,1), new Vector2Int(-1,-1) };
+    private List<Vector2> path = new List<Vector2>();
 
-    void Start()
+    private float repathTimer;
+    private float noPathTimer;
+    private float attackTimer;
+    private float reaggroTimer;
+    private float stuckTimer;
+
+    private float requestedSpeed;
+    private bool movementRequested;
+
+    private Vector2 lastPosition;
+
+    private Dictionary<Vector2Int, bool> walkCache =
+        new Dictionary<Vector2Int, bool>();
+
+    private ContactFilter2D filter;
+
+    private readonly Collider2D[] overlapBuf = new Collider2D[16];
+    private readonly RaycastHit2D[] castBuf = new RaycastHit2D[16];
+
+    private class Node
     {
+        public Vector2Int cell;
+        public float g;
+        public float f;
+        public Node parent;
+    }
+
+    private static readonly Vector2Int[] dirs =
+    {
+        new Vector2Int(1, 0),
+        new Vector2Int(-1, 0),
+        new Vector2Int(0, 1),
+        new Vector2Int(0, -1),
+
+        new Vector2Int(1, 1),
+        new Vector2Int(1, -1),
+        new Vector2Int(-1, 1),
+        new Vector2Int(-1, -1)
+    };
+
+    private void Awake()
+    {
+        rb = GetComponent<Rigidbody2D>();
         anim = GetComponentInChildren<Animator>();
-        startPos = transform.position;
-        if (player == null)
+
+        if (sfxSource == null)
+            sfxSource = GetComponent<AudioSource>();
+
+        if (sfxSource == null && (detectionSFX != null || attackSFX != null))
+            sfxSource = gameObject.AddComponent<AudioSource>();
+
+        if (sfxSource != null)
         {
-            var p = GameObject.FindGameObjectWithTag("Player");
-            if (p) player = p.transform;
-            else Debug.LogWarning("EnemyChase: Player tidak ditemukan. Cek tag 'Player'.", this);
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f; // 2D sound, consistently audible.
         }
+
+        startPos = rb.position;
+        lastPosition = rb.position;
 
         filter = new ContactFilter2D();
         filter.useLayerMask = true;
         filter.layerMask = obstacleMask;
         filter.useTriggers = false;
-
-        if (obstacleMask.value == 0)
-            Debug.LogWarning("EnemyChase: obstacleMask kosong, enemy akan tembus tembok.", this);
     }
 
-    void Update()
+    private void Start()
     {
-        if (player == null) return;
+        if (player == null)
+        {
+            GameObject p = GameObject.FindGameObjectWithTag("Player");
 
-        Vector2 pos = transform.position;
-        float dist = Vector2.Distance(pos, player.position);
-        bool moving = false;
+            if (p != null)
+                player = p.transform;
+            else
+                Debug.LogWarning(
+                    "EnemyChase: Player not found. Check the Player tag.",
+                    this
+                );
+        }
+
+        if (obstacleMask.value == 0)
+        {
+            Debug.LogWarning(
+                "EnemyChase: Obstacle Mask is empty!",
+                this
+            );
+        }
+    }
+
+    private void Update()
+    {
+        if (player == null)
+            return;
+
+        movementRequested = false;
+        requestedSpeed = 0f;
+
+        float dist = Vector2.Distance(rb.position, player.position);
+
+        // The enemy only "sees" the player when they are in range
+        // and there is a clear line of sight (no obstacle in between).
+        bool canSeePlayer =
+            dist <= detectionRange &&
+            ClearLine(rb.position, player.position);
+
+        // Play once when sight is first gained. It can play again
+        // after the enemy loses sight and sees the player later.
+        if (canSeePlayer && !playerVisibleLastFrame)
+            PlaySFX(detectionSFX);
+
+        playerVisibleLastFrame = canSeePlayer;
 
         attackTimer -= Time.deltaTime;
         reaggroTimer -= Time.deltaTime;
         repathTimer -= Time.deltaTime;
-        bool doRepath = repathTimer <= 0f;
-        if (doRepath) repathTimer = repathInterval;
 
-        // --- deteksi: harus ada rute valid ke player ---
-        if (!chasing && reaggroTimer <= 0f && doRepath && dist <= detectionRange)
+        bool doRepath = repathTimer <= 0f;
+
+        if (doRepath)
+            repathTimer = repathInterval;
+
+        // DETECTION
+
+        if (!chasing && !returning &&
+            reaggroTimer <= 0f &&
+            doRepath &&
+            canSeePlayer)
         {
-            var p = FindPath(pos, player.position);
-            if (p != null) { chasing = true; returning = false; noPathTimer = 0f; path = p; }
+            List<Vector2> newPath =
+                FindPath(rb.position, player.position);
+
+            if (newPath != null)
+            {
+                chasing = true;
+                returning = false;
+                noPathTimer = 0f;
+                path = newPath;
+            }
         }
+
+        // LOSE PLAYER
 
         if (chasing && dist > loseRange)
         {
-            chasing = false; returning = true; path.Clear();
+            chasing = false;
+            returning = true;
+            path.Clear();
         }
+
+        // CHASE
 
         if (chasing)
         {
@@ -104,248 +221,549 @@ public class EnemyChase : MonoBehaviour
             }
             else if (doRepath)
             {
-                var p = FindPath(pos, player.position);
-                if (p != null) { path = p; noPathTimer = 0f; }
+                List<Vector2> newPath =
+                    FindPath(rb.position, player.position);
+
+                if (newPath != null)
+                {
+                    path = newPath;
+                    noPathTimer = 0f;
+                }
                 else
                 {
                     path.Clear();
                     noPathTimer += repathInterval;
+
                     if (noPathTimer >= giveUpTime)
                     {
-                        chasing = false; returning = true;
+                        chasing = false;
+                        returning = true;
                         reaggroTimer = reaggroCooldown;
                     }
                 }
             }
 
-            if (chasing && dist > stopDistance) moving = Follow(moveSpeed);
+            if (chasing && dist > stopDistance)
+                Follow(moveSpeed);
 
-            // --- serang ---
-            if (chasing && dist <= attackRange && attackTimer <= 0f && ClearLine(pos, player.position))
+            // ATTACK
+
+            if (chasing &&
+                dist <= attackRange &&
+                attackTimer <= 0f &&
+                ClearLine(rb.position, player.position))
+            {
                 Attack();
+            }
         }
+
+        // RETURN TO STARTING POSITION
+
         else if (returning)
         {
             if (doRepath)
             {
-                var p = FindPath(pos, startPos);
-                path = p ?? new List<Vector2> { startPos };
-            }
-            moving = Follow(returnSpeed);
+                List<Vector2> newPath =
+                    FindPath(rb.position, startPos);
 
-            if (Vector2.Distance(transform.position, startPos) < 0.1f)
+                path = newPath ?? new List<Vector2> { startPos };
+            }
+
+            Follow(returnSpeed);
+
+            if (Vector2.Distance(rb.position, startPos) < 0.1f)
             {
-                transform.position = startPos;
+                rb.MovePosition(startPos);
+
                 returning = false;
-                moving = false;
+                movementRequested = false;
                 path.Clear();
             }
         }
 
-        if (anim) anim.SetBool("iswalking", moving);
+        if (anim != null)
+            anim.SetBool("iswalking", movementRequested);
+    }
+
+    // PHYSICS MOVEMENT
+
+    private void FixedUpdate()
+    {
+        if (!movementRequested || path.Count == 0)
+        {
+            lastPosition = rb.position;
+            stuckTimer = 0f;
+            return;
+        }
+
+        Vector2 before = rb.position;
+        Vector2 waypoint = path[0];
+
+        Vector2 nextPosition = Vector2.MoveTowards(
+            before,
+            waypoint,
+            requestedSpeed * Time.fixedDeltaTime
+        );
+
+        rb.MovePosition(nextPosition);
+
+        // Detect whether the enemy is physically blocked.
+        float moved = Vector2.Distance(before, lastPosition);
+
+        if (moved < minimumMovement * Time.fixedDeltaTime)
+        {
+            stuckTimer += Time.fixedDeltaTime;
+        }
+        else
+        {
+            stuckTimer = 0f;
+        }
+
+        lastPosition = before;
+
+        // If stuck, force an earlier path recalculation.
+        if (stuckTimer >= stuckRepathTime)
+        {
+            stuckTimer = 0f;
+            repathTimer = 0f;
+            path.Clear();
+        }
+
+        // Remove reached waypoint.
+        if (Vector2.Distance(nextPosition, waypoint) < 0.05f)
+        {
+            path.RemoveAt(0);
+        }
     }
 
     // ================= ATTACK =================
 
-    void Attack()
+    private void Attack()
     {
         attackTimer = attackCooldown;
+
+        PlaySFX(attackSFX);
+
         Face(player.position - transform.position);
 
-        if (anim && HasParam(attackTrigger)) anim.SetTrigger(attackTrigger);
+        if (anim != null && HasParam(attackTrigger))
+            anim.SetTrigger(attackTrigger);
 
-        // Kirim damage ke script health player (di player atau parent/child-nya)
-        player.gameObject.SendMessage(damageMethod, damage, SendMessageOptions.DontRequireReceiver);
+        player.gameObject.SendMessage(
+            damageMethod,
+            damage,
+            SendMessageOptions.DontRequireReceiver
+        );
     }
 
-    bool HasParam(string n)
+    private void PlaySFX(AudioClip clip)
     {
-        if (string.IsNullOrEmpty(n)) return false;
-        foreach (var p in anim.parameters) if (p.name == n) return true;
+        if (clip == null)
+            return;
+
+        if (sfxSource == null)
+        {
+            sfxSource = GetComponent<AudioSource>();
+
+            if (sfxSource == null)
+                sfxSource = gameObject.AddComponent<AudioSource>();
+
+            sfxSource.playOnAwake = false;
+            sfxSource.spatialBlend = 0f;
+        }
+
+        sfxSource.PlayOneShot(clip, sfxVolume);
+    }
+
+    private bool HasParam(string parameterName)
+    {
+        if (string.IsNullOrEmpty(parameterName) || anim == null)
+            return false;
+
+        foreach (AnimatorControllerParameter p in anim.parameters)
+        {
+            if (p.name == parameterName)
+                return true;
+        }
+
         return false;
     }
 
     // ================= MOVEMENT =================
 
-    bool Follow(float speed)
+    private void Follow(float speed)
     {
-        if (path.Count == 0) return false;
+        if (path.Count == 0)
+            return;
 
-        Vector2 pos = transform.position;
-        Vector2 wp = path[0];
-        Face(wp - pos);
-        transform.position = Vector2.MoveTowards(pos, wp, speed * Time.deltaTime);
-        if (Vector2.Distance(transform.position, wp) < 0.05f) path.RemoveAt(0);
-        return true;
+        Vector2 direction = path[0] - rb.position;
+
+        Face(direction);
+
+        requestedSpeed = speed;
+        movementRequested = true;
     }
 
-    // ================= A* =================
+    // ================= PATHFINDING =================
 
-    Vector2Int ToCell(Vector2 w) => new Vector2Int(Mathf.RoundToInt(w.x / nodeSize), Mathf.RoundToInt(w.y / nodeSize));
-    Vector2 ToWorld(Vector2Int c) => new Vector2(c.x * nodeSize, c.y * nodeSize);
-
-    // collider milik enemy sendiri / player tidak dianggap rintangan
-    bool Ignored(Collider2D c)
+    private Vector2Int ToCell(Vector2 worldPosition)
     {
-        if (c == null) return true;
+        return new Vector2Int(
+            Mathf.RoundToInt(worldPosition.x / nodeSize),
+            Mathf.RoundToInt(worldPosition.y / nodeSize)
+        );
+    }
+
+    private Vector2 ToWorld(Vector2Int cell)
+    {
+        return new Vector2(
+            cell.x * nodeSize,
+            cell.y * nodeSize
+        );
+    }
+
+    private bool Ignored(Collider2D c)
+    {
+        if (c == null)
+            return true;
+
         Transform t = c.transform;
-        if (t.IsChildOf(transform)) return true;
-        if (player != null && t.IsChildOf(player)) return true;
+
+        if (t.IsChildOf(transform))
+            return true;
+
+        if (player != null && t.IsChildOf(player))
+            return true;
+
         return false;
     }
 
-    bool Walkable(Vector2Int c)
+    private bool Walkable(Vector2Int cell)
     {
-        if (walkCache.TryGetValue(c, out bool w)) return w;
+        if (walkCache.TryGetValue(cell, out bool cached))
+            return cached;
 
-        int n = Physics2D.OverlapCircle(ToWorld(c), agentRadius, filter, overlapBuf);
-        w = true;
-        for (int i = 0; i < n; i++)
-            if (!Ignored(overlapBuf[i])) { w = false; break; }
+        int count = Physics2D.OverlapCircle(
+            ToWorld(cell),
+            agentRadius,
+            filter,
+            overlapBuf
+        );
 
-        walkCache[c] = w;
-        return w;
+        bool walkable = true;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!Ignored(overlapBuf[i]))
+            {
+                walkable = false;
+                break;
+            }
+        }
+
+        walkCache[cell] = walkable;
+
+        return walkable;
     }
 
-    bool ClearLine(Vector2 a, Vector2 b)
+    private bool ClearLine(Vector2 from, Vector2 to)
     {
-        Vector2 d = b - a;
-        float len = d.magnitude;
-        if (len < 0.01f) return true;
+        Vector2 direction = to - from;
+        float distance = direction.magnitude;
 
-        int n = Physics2D.CircleCast(a, agentRadius, d / len, filter, castBuf, len);
-        for (int i = 0; i < n; i++)
-            if (!Ignored(castBuf[i].collider)) return false;
+        if (distance < 0.01f)
+            return true;
+
+        int count = Physics2D.CircleCast(
+            from,
+            agentRadius,
+            direction / distance,
+            filter,
+            castBuf,
+            distance
+        );
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!Ignored(castBuf[i].collider))
+                return false;
+        }
+
         return true;
     }
 
-    float H(Vector2Int a, Vector2Int b)
+    private float Heuristic(Vector2Int a, Vector2Int b)
     {
-        int dx = Mathf.Abs(a.x - b.x), dy = Mathf.Abs(a.y - b.y);
+        int dx = Mathf.Abs(a.x - b.x);
+        int dy = Mathf.Abs(a.y - b.y);
+
         return dx + dy - 0.586f * Mathf.Min(dx, dy);
     }
 
-    // return null kalau tidak terjangkau atau terlalu jauh
-    List<Vector2> FindPath(Vector2 from, Vector2 to)
+    private List<Vector2> FindPath(Vector2 from, Vector2 to)
     {
-        if (ClearLine(from, to)) return new List<Vector2> { to };
+        if (nodeSize <= 0f)
+            return null;
 
         walkCache.Clear();
-        Vector2Int start = ToCell(from), goal = ToCell(to);
+
+        if (ClearLine(from, to))
+            return new List<Vector2> { to };
+
+        Vector2Int start = ToCell(from);
+        Vector2Int goal = ToCell(to);
+
         walkCache[start] = true;
 
-        // tujuan nempel tembok -> geser ke sel bebas terdekat
+        // Find a nearby free cell if the target is inside an obstacle.
         if (!Walkable(goal))
         {
             bool found = false;
-            for (int r = 1; r <= 3 && !found; r++)
+
+            for (int r = 1; r <= 4 && !found; r++)
+            {
                 for (int x = -r; x <= r && !found; x++)
+                {
                     for (int y = -r; y <= r && !found; y++)
                     {
-                        var n = new Vector2Int(goal.x + x, goal.y + y);
-                        if (Walkable(n)) { goal = n; found = true; }
+                        Vector2Int candidate =
+                            new Vector2Int(goal.x + x, goal.y + y);
+
+                        if (Walkable(candidate))
+                        {
+                            goal = candidate;
+                            found = true;
+                        }
                     }
-            if (!found) return null;
+                }
+            }
+
+            if (!found)
+                return null;
         }
 
-        var all = new Dictionary<Vector2Int, Node>();
-        var closed = new HashSet<Vector2Int>();
-        var open = new List<Node>();
-        var s = new Node { cell = start, f = H(start, goal) };
-        all[start] = s; open.Add(s);
+        Dictionary<Vector2Int, Node> all =
+            new Dictionary<Vector2Int, Node>();
+
+        HashSet<Vector2Int> closed =
+            new HashSet<Vector2Int>();
+
+        List<Node> open = new List<Node>();
+
+        Node startNode = new Node
+        {
+            cell = start,
+            g = 0f,
+            f = Heuristic(start, goal)
+        };
+
+        all[start] = startNode;
+        open.Add(startNode);
 
         Node end = null;
         int count = 0;
 
         while (open.Count > 0 && count++ < maxNodes)
         {
-            int bi = 0;
-            for (int i = 1; i < open.Count; i++) if (open[i].f < open[bi].f) bi = i;
-            Node cur = open[bi];
-            open.RemoveAt(bi);
+            int bestIndex = 0;
 
-            if (cur.cell == goal) { end = cur; break; }
-            closed.Add(cur.cell);
-
-            foreach (var d in dirs)
+            for (int i = 1; i < open.Count; i++)
             {
-                var nc = cur.cell + d;
-                if (closed.Contains(nc) || !Walkable(nc)) continue;
+                if (open[i].f < open[bestIndex].f)
+                    bestIndex = i;
+            }
 
-                bool diag = d.x != 0 && d.y != 0;
-                if (diag && (!Walkable(new Vector2Int(cur.cell.x + d.x, cur.cell.y)) ||
-                             !Walkable(new Vector2Int(cur.cell.x, cur.cell.y + d.y)))) continue;
+            Node current = open[bestIndex];
+            open.RemoveAt(bestIndex);
 
-                float ng = cur.g + (diag ? 1.414f : 1f);
-                if (ng * nodeSize > maxPathLength) continue;
+            if (current.cell == goal)
+            {
+                end = current;
+                break;
+            }
 
-                if (!all.TryGetValue(nc, out Node n))
+            closed.Add(current.cell);
+
+            foreach (Vector2Int direction in dirs)
+            {
+                Vector2Int nextCell = current.cell + direction;
+
+                if (closed.Contains(nextCell) || !Walkable(nextCell))
+                    continue;
+
+                bool diagonal =
+                    direction.x != 0 && direction.y != 0;
+
+                // Prevent diagonal movement through corners.
+                if (diagonal)
                 {
-                    n = new Node { cell = nc, g = ng, f = ng + H(nc, goal), parent = cur };
-                    all[nc] = n; open.Add(n);
+                    Vector2Int sideA = new Vector2Int(
+                        current.cell.x + direction.x,
+                        current.cell.y
+                    );
+
+                    Vector2Int sideB = new Vector2Int(
+                        current.cell.x,
+                        current.cell.y + direction.y
+                    );
+
+                    if (!Walkable(sideA) || !Walkable(sideB))
+                        continue;
                 }
-                else if (ng < n.g)
+
+                float newG = current.g +
+                    (diagonal ? 1.414f : 1f);
+
+                if (newG * nodeSize > maxPathLength)
+                    continue;
+
+                if (!all.TryGetValue(nextCell, out Node next))
                 {
-                    n.g = ng; n.f = ng + H(nc, goal); n.parent = cur;
-                    if (!open.Contains(n)) open.Add(n);
+                    next = new Node
+                    {
+                        cell = nextCell,
+                        g = newG,
+                        f = newG + Heuristic(nextCell, goal),
+                        parent = current
+                    };
+
+                    all[nextCell] = next;
+                    open.Add(next);
+                }
+                else if (newG < next.g)
+                {
+                    next.g = newG;
+                    next.f = newG + Heuristic(nextCell, goal);
+                    next.parent = current;
+
+                    if (!open.Contains(next))
+                        open.Add(next);
                 }
             }
         }
 
-        if (end == null) return null;
+        if (end == null)
+            return null;
 
-        var result = new List<Vector2>();
-        for (Node n = end; n != null; n = n.parent) result.Add(ToWorld(n.cell));
-        result.Reverse();
-        result.Add(to);
+        List<Vector2> rawPath = new List<Vector2>();
 
-        // haluskan: lompat ke waypoint terjauh yang bisa dituju lurus
-        for (int j = result.Count - 1; j > 0; j--)
-            if (ClearLine(from, result[j])) { result.RemoveRange(0, j); break; }
+        for (Node n = end; n != null; n = n.parent)
+            rawPath.Add(ToWorld(n.cell));
 
-        return result;
+        rawPath.Reverse();
+        rawPath.Add(to);
+
+        // Smooth the path by skipping unnecessary waypoints.
+        List<Vector2> smoothPath = new List<Vector2>();
+
+        Vector2 currentPosition = from;
+        int index = 0;
+
+        while (index < rawPath.Count)
+        {
+            int furthest = index;
+
+            for (int i = rawPath.Count - 1; i >= index; i--)
+            {
+                if (ClearLine(currentPosition, rawPath[i]))
+                {
+                    furthest = i;
+                    break;
+                }
+            }
+
+            smoothPath.Add(rawPath[furthest]);
+            currentPosition = rawPath[furthest];
+            index = furthest + 1;
+        }
+
+        return smoothPath;
     }
 
-    // ================= ROTASI =================
+    // ================= ROTATION =================
 
-    void Face(Vector2 dir)
+    private void Face(Vector2 direction)
     {
-        if (dir.sqrMagnitude < 0.0001f) return;
-        float a = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + angleOffset;
-        Quaternion t = Quaternion.Euler(0, 0, a);
-        transform.rotation = rotateSpeed <= 0f ? t : Quaternion.RotateTowards(transform.rotation, t, rotateSpeed * Time.deltaTime);
+        if (direction.sqrMagnitude < 0.0001f)
+            return;
+
+        float angle =
+            Mathf.Atan2(direction.y, direction.x) *
+            Mathf.Rad2Deg + angleOffset;
+
+        Quaternion targetRotation =
+            Quaternion.Euler(0f, 0f, angle);
+
+        transform.rotation = rotateSpeed <= 0f
+            ? targetRotation
+            : Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotateSpeed * Time.deltaTime
+            );
     }
 
-    void OnDrawGizmosSelected()
+    // ================= DEBUG =================
+
+    private void OnDrawGizmosSelected()
     {
-        Gizmos.color = Color.yellow; Gizmos.DrawWireSphere(transform.position, detectionRange);
-        Gizmos.color = Color.red;    Gizmos.DrawWireSphere(transform.position, loseRange);
-        Gizmos.color = new Color(1f, 0.5f, 0f); Gizmos.DrawWireSphere(transform.position, attackRange);
-        if (!Application.isPlaying) return;
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, detectionRange);
+
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position, loseRange);
+
+        Gizmos.color = new Color(1f, 0.5f, 0f);
+        Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        if (!Application.isPlaying || path == null)
+            return;
+
         Gizmos.color = Color.cyan;
-        Vector3 prev = transform.position;
-        foreach (var p in path) { Gizmos.DrawLine(prev, p); prev = p; }
+
+        Vector3 previous = transform.position;
+
+        foreach (Vector2 waypoint in path)
+        {
+            Gizmos.DrawLine(previous, waypoint);
+            previous = waypoint;
+        }
     }
+
     [ContextMenu("Debug Walkable")]
-void DebugWalkable()
-{
-    var f = new ContactFilter2D { useLayerMask = true, layerMask = obstacleMask, useTriggers = false };
-    var hits = new Collider2D[32];
-
-    // 1) Apa yang nutupin posisi enemy & player?
-    foreach (var pt in new[] { (Vector2)transform.position, (Vector2)player.position })
+    private void DebugWalkable()
     {
-        int n = Physics2D.OverlapCircle(pt, agentRadius, f, hits);
-        for (int i = 0; i < n; i++)
-            Debug.Log($"Blok di {pt}: {hits[i].name} (layer {LayerMask.LayerToName(hits[i].gameObject.layer)}, ignored={Ignored(hits[i])})", hits[i]);
-    }
+        if (player == null)
+        {
+            Debug.LogWarning("EnemyChase: No player assigned.", this);
+            return;
+        }
 
-    // 2) Berapa persen sel di sekitar enemy yang dianggap walkable?
-    walkCache.Clear();
-    Vector2Int c = ToCell(transform.position);
-    int ok = 0, total = 0;
-    for (int x = -15; x <= 15; x++)
-        for (int y = -15; y <= 15; y++) { total++; if (Walkable(c + new Vector2Int(x, y))) ok++; }
-    Debug.Log($"Walkable {ok}/{total} sel. Path ke player: {(FindPath(transform.position, player.position) == null ? "NULL" : "ADA")}");
-}
+        walkCache.Clear();
+
+        Vector2Int center = ToCell(rb.position);
+
+        int walkableCount = 0;
+        int total = 0;
+
+        for (int x = -15; x <= 15; x++)
+        {
+            for (int y = -15; y <= 15; y++)
+            {
+                total++;
+
+                if (Walkable(center + new Vector2Int(x, y)))
+                    walkableCount++;
+            }
+        }
+
+        Debug.Log(
+            "Walkable: " + walkableCount + "/" + total +
+            ". Path to player: " +
+            (FindPath(rb.position, player.position) == null
+                ? "NULL"
+                : "FOUND"),
+            this
+        );
+    }
 }

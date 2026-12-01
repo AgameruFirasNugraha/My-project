@@ -1264,6 +1264,7 @@ GameObject:
   - component: {fileID: 8188639413100689919}
   - component: {fileID: 5403033668794134495}
   - component: {fileID: 2855027507051869097}
+  - component: {fileID: 5206992075763751753}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1579,6 +1580,28 @@ MonoBehaviour:
   body: {fileID: 3110376979008505305}
   bodyAnimator: {fileID: 7025995933806884607}
   feetAnimator: {fileID: 6363496423232232860}
+--- !u!114 &5206992075763751753
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3508436971927216214}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f625f253f7e0f6a43896848dc8a570c1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Stamina
+  maxStamina: 100
+  drainPerSecond: 22
+  regenPerSecond: 12
+  regenDelay: 1
+  recoverAt: 30
+  fillImage: {fileID: 0}
+  normalColor: {r: 0.78039217, g: 0.8509804, b: 0.41960785, a: 1}
+  exhaustedColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+  barStart: 0
+  barEnd: 1
 --- !u!1 &3782987058494939789
 GameObject:
   m_ObjectHideFlags: 0
