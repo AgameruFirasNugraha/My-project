@@ -10,9 +10,12 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [SerializeField] private GameObject deathPanel;
     [SerializeField] private Image damageFlash;
     [SerializeField] private float flashFadeSpeed = 2f;
+    [SerializeField] private string spawnObjectName = "SpawnPlayer";
 
     private float health;
     private bool dead;
+    private Rigidbody2D rb;
+    private Vector3 respawnPoint;
 
     void Awake()
     {
@@ -20,16 +23,28 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         health = maxHealth;
         dead = false;
 
+        rb = GetComponent<Rigidbody2D>();
+        respawnPoint = transform.position;
+
         healthBar.fillAmount = 1f;
         deathPanel.SetActive(false);
         SetFlashAlpha(0f);
+    }
+
+    void OnEnable()  { SceneManager.sceneLoaded += OnSceneLoaded; }
+    void OnDisable() { SceneManager.sceneLoaded -= OnSceneLoaded; }
+
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        GameObject spawn = GameObject.Find(spawnObjectName);
+        respawnPoint = spawn != null ? spawn.transform.position : transform.position;
     }
 
     void Update()
     {
         if (dead && Keyboard.current.rKey.wasPressedThisFrame)
         {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            Respawn();
         }
 
         if (damageFlash != null && damageFlash.color.a > 0f)
@@ -67,6 +82,40 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         dead = true;
         deathPanel.SetActive(true);
         Time.timeScale = 0f;
+    }
+
+    void Respawn()
+    {
+        dead = false;
+        health = maxHealth;
+        healthBar.fillAmount = 1f;
+        deathPanel.SetActive(false);
+        SetFlashAlpha(0f);
+        Time.timeScale = 1f;
+
+        TeleportTo(respawnPoint);
+    }
+
+    void TeleportTo(Vector3 target)
+    {
+        Transform parent = transform.parent;
+        if (parent != null && parent.TryGetComponent(out Rigidbody2D parentRb))
+        {
+            parentRb.linearVelocity = Vector2.zero;
+            parentRb.angularVelocity = 0f;
+            parentRb.position = target;
+            parent.position = target;
+        }
+
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            rb.position = target;
+        }
+
+        transform.position = target;
+        Physics2D.SyncTransforms();
     }
 
     void SetFlashAlpha(float alpha)
