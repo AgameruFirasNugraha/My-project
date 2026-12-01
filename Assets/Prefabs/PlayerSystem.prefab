@@ -550,7 +550,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1029680220879788357}
   - {fileID: 4574723077493023637}
   m_Father: {fileID: 4119074968492685522}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -593,9 +592,9 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
-  m_CollisionDetection: 0
+  m_CollisionDetection: 1
   m_Constraints: 0
 --- !u!114 &4303085257590295604
 MonoBehaviour:
@@ -866,6 +865,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1029680220879788357}
   - {fileID: 2447677149294176930}
   - {fileID: 8235321256008319474}
   - {fileID: 6808609614443874689}
@@ -1375,9 +1375,9 @@ Rigidbody2D:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_Interpolate: 0
+  m_Interpolate: 1
   m_SleepingMode: 1
-  m_CollisionDetection: 0
+  m_CollisionDetection: 1
   m_Constraints: 0
 --- !u!58 &3831110902029945825
 CircleCollider2D:
@@ -1448,6 +1448,7 @@ MonoBehaviour:
   deathPanel: {fileID: 1124337629440715543}
   damageFlash: {fileID: 9047166742583760430}
   flashFadeSpeed: 2
+  spawnObjectName: SpawnPlayer
 --- !u!82 &8188639413100689919
 AudioSource:
   m_ObjectHideFlags: 0
@@ -3689,7 +3690,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2447677149294176930}
+  m_Father: {fileID: 4119074968492685522}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5743856098975612191
 MonoBehaviour:
